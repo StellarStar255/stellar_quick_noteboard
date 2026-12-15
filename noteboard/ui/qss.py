@@ -14,6 +14,9 @@ def build_qss(t, ui_font_size, font_family):
     """QSS for theme palette *t* (a THEMES[...] dict)."""
     fs = int(ui_font_size)
     small = max(10, fs - 3)
+    primary = "#5864da"
+    tint = blend(t["bg_secondary"], "#818cf8", 0.19)
+    ink = "#bfc6ff" if t["text_bg"] != "#ffffff" else "#3e49b4"
     accent_hover = blend(t["accent"], "#ffffff", 0.18)
     return f"""
 QWidget {{
@@ -25,15 +28,16 @@ QWidget {{
 
 /* ── Toolbar ─────────────────────────────────────────────────────── */
 QToolBar {{
-    background-color: {t["bg"]};
     border: none;
-    padding: 3px 5px;
-    spacing: 3px;
+    background-color: {t["text_bg"]};
+    border-bottom: 1px solid {t["border"]};
+    padding: 9px 12px;
+    spacing: 2px;
 }}
 QToolBar::separator {{
     background-color: {t["separator"]};
     width: 1px;
-    margin: 3px 5px;
+    margin: 7px 5px;
 }}
 QToolButton {{
     background-color: {t["button_bg"]};
@@ -45,6 +49,28 @@ QToolButton {{
 QToolButton:hover {{ background-color: {t["button_hover"]}; }}
 QToolButton:pressed {{ background-color: {t["button_active"]}; }}
 QToolButton:disabled {{ color: {t["fg_dim"]}; }}
+
+QToolBar QToolButton, QStatusBar QToolButton {{
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 7px;
+    padding: 6px 8px;
+}}
+QToolBar QToolButton:hover, QStatusBar QToolButton:hover {{
+    background: {t["bg_tertiary"]};
+}}
+QToolBar QToolButton:checked, QToolBar QToolButton:pressed,
+QStatusBar QToolButton:pressed {{
+    background: {tint};
+    border-color: {ink};
+}}
+QToolBar QToolButton:focus, QStatusBar QToolButton:focus {{ border-color: {ink}; }}
+QToolBar QToolButton::menu-indicator {{ image: none; width: 0; }}
+QToolButton#saveNote {{ background: {primary}; color: white; padding: 6px 12px; }}
+QToolButton#saveNote:hover {{ background: #4954c9; }}
+QToolButton#saveNote:pressed {{ background: #3945af; }}
+QStatusBar QToolButton {{ font-size: {small + 1}pt; padding: 3px 6px; color: {t["fg_dim"]}; }}
+QStatusBar QToolButton:hover {{ color: {t["fg"]}; }}
 
 QPushButton {{
     background-color: {t["button_bg"]};
@@ -132,11 +158,32 @@ QListWidget::item:selected {{
 }}
 QListWidget::item:disabled {{ color: {t["border"]}; }}
 
+QWidget#library, QWidget#library QListWidget {{ background: {t["bg_secondary"]}; }}
+QLabel#libraryHeading {{ font-weight: 600; padding-left: 6px; }}
+QLabel#libraryCount {{
+    background: {t["bg_tertiary"]}; color: {t["fg_dim"]};
+    border-radius: 8px; padding: 2px 7px; font-size: {small}pt;
+}}
+QWidget#library QLineEdit {{
+    background: {t["text_bg"]}; border-radius: 7px; padding: 6px 9px;
+}}
+QWidget#library QListWidget::item {{ padding: 8px 5px; border-radius: 7px; }}
+QWidget#library QListWidget::item:selected {{
+    background: {tint}; color: {ink};
+}}
+QWidget#library QPushButton {{
+    background: transparent; border: 1px solid {t["border"]};
+    padding: 6px 2px; border-radius: 7px;
+}}
+QWidget#library QPushButton:hover {{ background: {tint}; }}
+QWidget#library QPushButton:focus {{ border-color: {ink}; }}
+QWidget#writingArea {{ background: {t["text_bg"]}; }}
+
 /* ── Splitter ────────────────────────────────────────────────────── */
 QSplitter::handle {{
     background-color: {t["paned_sash"]};
 }}
-QSplitter::handle:horizontal {{ width: 6px; }}
+QSplitter::handle:horizontal {{ margin: 0 2px; }}
 QSplitter::handle:vertical {{ height: 6px; }}
 
 /* ── Menus ───────────────────────────────────────────────────────── */
@@ -164,12 +211,12 @@ QMenu::separator {{
 /* ── Scrollbars ──────────────────────────────────────────────────── */
 QScrollBar:vertical {{
     background-color: {t["scrollbar_trough"]};
-    width: 12px;
+    width: 10px;
     margin: 0;
 }}
 QScrollBar::handle:vertical {{
     background-color: {t["scrollbar_bg"]};
-    border-radius: 5px;
+    border-radius: 4px;
     min-height: 24px;
     margin: 1px;
 }}
@@ -181,7 +228,7 @@ QScrollBar:horizontal {{
 }}
 QScrollBar::handle:horizontal {{
     background-color: {t["scrollbar_bg"]};
-    border-radius: 5px;
+    border-radius: 4px;
     min-width: 24px;
     margin: 1px;
 }}
@@ -197,6 +244,7 @@ QStatusBar {{
     background-color: {t["bg"]};
     color: {t["fg_dim"]};
     border-top: 1px solid {t["border"]};
+    padding: 3px 10px;
     font-size: {small}pt;
 }}
 QStatusBar QLabel {{
@@ -222,6 +270,14 @@ QGroupBox::title {{
     left: 8px;
     padding: 0 4px;
     color: {t["label_frame_fg"]};
+}}
+
+QGroupBox#quickRecycle {{
+    margin: 0; padding: 0; border-radius: 8px;
+    background: {t["bg_secondary"]};
+}}
+QGroupBox#quickRecycle QPlainTextEdit {{
+    border: none; padding: 3px; background: {t["bg_secondary"]};
 }}
 
 /* ── Styled frameless dialogs ────────────────────────────────────── */

@@ -6,10 +6,12 @@ rest, live search filter, drag-to-reorder, select-to-switch, double-click
 and right-click both opening the notebook context menu.
 """
 
-from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLineEdit,
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QPushButton,
                                QVBoxLayout, QWidget)
+
+from noteboard.ui.icons import line_icon
 
 _NAME_ROLE = Qt.ItemDataRole.UserRole  # actual notebook name (None = divider)
 
@@ -29,6 +31,8 @@ class Sidebar(QWidget):
 
     def __init__(self, translator, parent=None):
         super().__init__(parent)
+        self.setObjectName("library")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.translator = translator
         self._notebooks = []
         self._shortcuts = []
@@ -36,8 +40,17 @@ class Sidebar(QWidget):
         self._refreshing = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(5, 5, 5, 5)
-        layout.setSpacing(5)
+        layout.setContentsMargins(10, 14, 10, 10)
+        layout.setSpacing(10)
+        heading = QHBoxLayout()
+        self.heading = QLabel(self)
+        self.heading.setObjectName("libraryHeading")
+        self.count = QLabel(self)
+        self.count.setObjectName("libraryCount")
+        heading.addWidget(self.heading)
+        heading.addStretch()
+        heading.addWidget(self.count)
+        layout.addLayout(heading)
 
         self.search = QLineEdit(self)
         self.search.setClearButtonEnabled(True)
@@ -45,6 +58,9 @@ class Sidebar(QWidget):
         layout.addWidget(self.search)
 
         self.listbox = QListWidget(self)
+        self.listbox.setIconSize(QSize(16, 16))
+        self.listbox.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.listbox.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.listbox.setDragDropMode(
             QAbstractItemView.DragDropMode.InternalMove)
         self.listbox.setSelectionMode(
@@ -71,6 +87,16 @@ class Sidebar(QWidget):
 
     # ── population ───────────────────────────────────────────────────
 
+    def set_icons(self, theme):
+        self._page_icon = line_icon("page", theme["fg_dim"])
+        for i in range(self.listbox.count()):
+            self._set_icon(self.listbox.item(i))
+
+    def _set_icon(self, item):
+        name = item.data(_NAME_ROLE)
+        if name and name not in self._shortcuts and hasattr(self, "_page_icon"):
+            item.setIcon(self._page_icon)
+
     def refresh(self, notebooks, shortcuts, current):
         """Set the (already ordered) notebook list and re-render."""
         self._notebooks = list(notebooks)
@@ -87,6 +113,7 @@ class Sidebar(QWidget):
             filter_text = self.search.text().strip().lower()
             if filter_text:
                 names = [n for n in names if filter_text in n.lower()]
+            self.count.setText(str(len(names)))
             shortcuts_set = set(self._shortcuts)
             any_pinned = any(n in shortcuts_set for n in names)
             sep_added = False
@@ -100,6 +127,7 @@ class Sidebar(QWidget):
                     sep_added = True
                 item = QListWidgetItem(f"★ {name}" if pinned else name)
                 item.setData(_NAME_ROLE, name)
+                self._set_icon(item)
                 self.listbox.addItem(item)
             self._highlight_current()
         finally:
@@ -172,6 +200,7 @@ class Sidebar(QWidget):
 
     def retranslate(self):
         tr = self.translator.tr
+        self.heading.setText(tr("notebooks"))
         self.search.setPlaceholderText(tr("search_placeholder"))
         self.new_btn.setText(tr("new_btn"))
         self.manage_btn.setText(tr("manage_btn"))

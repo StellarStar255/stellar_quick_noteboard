@@ -12,11 +12,11 @@ import re
 import shutil
 from datetime import datetime
 
-from PySide6.QtCore import QEvent, QThreadPool, QTimer, Qt
+from PySide6.QtCore import QEvent, QSize, QThreadPool, QTimer, Qt
 from PySide6.QtGui import (QCursor, QFont, QGuiApplication, QIcon,
                            QKeySequence, QShortcut, QTextCharFormat,
                            QTextCursor)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog,
+from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog,
                                QLabel, QMainWindow, QMenu, QPlainTextEdit,
                                QSplitter, QToolBar, QToolButton, QVBoxLayout,
                                QWidget)
@@ -39,13 +39,13 @@ from noteboard.ui.editor.url_preview import UrlPreviewManager
 from noteboard.ui.find_bar import FindBar
 from noteboard.ui.global_search import GlobalSearchDialog
 from noteboard.ui.outline_panel import OutlinePanel
+from noteboard.ui.icons import line_icon
 from noteboard.ui.qss import build_qss
 from noteboard.ui.recycle_box import RecycleBox
 from noteboard.ui.sidebar import Sidebar
 from noteboard.ui.update_dialog import UpdateFlow
 from noteboard.ui.viewer_window import ViewerWindow
 
-_IS_LINUX = platform.system() == "Linux"
 
 # v1 option lists (__init__ L577-590)
 ICON_SIZES = [16, 20, 24, 32, 40, 48]
@@ -130,9 +130,6 @@ class MainWindow(QMainWindow):
     # ── UI construction ──────────────────────────────────────────────
 
     def _build_ui(self):
-        # Toolbar — left: checkboxes + ☰; right (visual order per v1's
-        # right-to-left packing): 搜索 目录 保存 历史 笔记本 图标 检查更新 UI字号
-        # 左边距 | → A- A+ | EN/中 theme.
         self.toolbar = QToolBar(self)
         self.toolbar.setMovable(False)
         self.toolbar.setFloatable(False)
@@ -150,17 +147,14 @@ class MainWindow(QMainWindow):
         self.act_check_update.triggered.connect(
             lambda: self.check_for_updates(False))
 
-        self.chk_pin = QCheckBox(self)
-        self.chk_pin.toggled.connect(self._toggle_topmost)
-        self.toolbar.addWidget(self.chk_pin)
-        self.chk_img_name = QCheckBox(self)
-        self.chk_img_name.toggled.connect(self._toggle_show_image_name)
-        self.toolbar.addWidget(self.chk_img_name)
-        self.chk_recycle = QCheckBox(self)
-        self.chk_recycle.toggled.connect(self._toggle_recycle_box)
-        self.toolbar.addWidget(self.chk_recycle)
-        self.toolbar.addSeparator()
         self.btn_sidebar = self._tool_btn("☰", self.toggle_sidebar)
+        self.btn_notebook = self._tool_btn("", self.show_notebook_menu)
+        self.toolbar.addSeparator()
+        self.btn_search = self._tool_btn("", self.toggle_find_bar)
+        self.btn_outline = self._tool_btn("", self.toggle_outline)
+        self.btn_history = self._tool_btn("", self.show_history)
+        self.btn_save = self._tool_btn("", self.save_notes)
+        self.btn_save.setObjectName("saveNote")
 
         spacer = QWidget(self)
         spacer.setSizePolicy(spacer.sizePolicy().Policy.Expanding,
@@ -168,29 +162,38 @@ class MainWindow(QMainWindow):
         spacer.setStyleSheet("background: transparent;")
         self.toolbar.addWidget(spacer)
 
-        self.btn_search = self._tool_btn("", self.toggle_find_bar)
-        self.btn_outline = self._tool_btn("", self.toggle_outline)
-        self.btn_save = self._tool_btn("", self.save_notes)
-        self.btn_history = self._tool_btn("", self.show_history)
-        self.btn_notebook = self._tool_btn("", self.show_notebook_menu)
-        self.btn_icon = self._tool_btn("", self.show_icon_menu)
         self.btn_update = self._tool_btn("", lambda: self.check_for_updates())
-        self.btn_ui_size = self._tool_btn("", self.show_ui_font_menu)
-        self.btn_padding = self._tool_btn("", self.show_padding_menu)
         self.toolbar.addSeparator()
-        self.btn_indent = self._tool_btn("→", self.indent_text)
-        self.btn_font_minus = self._tool_btn("A-", self.decrease_font)
-        self.btn_font_plus = self._tool_btn("A+", self.increase_font)
-        self.toolbar.addSeparator()
-        self.btn_lang = self._tool_btn("", self.switch_language)
+        self.chk_pin = self._tool_btn("", None)
+        self.chk_pin.setCheckable(True)
+        self.chk_pin.toggled.connect(self._toggle_topmost)
         self.btn_theme = self._tool_btn("", self.toggle_theme)
+        self.btn_lang = self._tool_btn("", self.switch_language)
+        self.btn_settings = self._tool_btn("", None)
+        self.btn_settings.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        settings = QMenu(self.btn_settings)
+        self.btn_settings.setMenu(settings)
+        self.chk_img_name = settings.addAction("")
+        self.chk_img_name.setCheckable(True)
+        self.chk_img_name.toggled.connect(self._toggle_show_image_name)
+        self.chk_recycle = settings.addAction("")
+        self.chk_recycle.setCheckable(True)
+        self.chk_recycle.toggled.connect(self._toggle_recycle_box)
+        settings.addSeparator()
+        self.icon_menu = settings.addMenu("")
+        self.padding_menu = settings.addMenu("")
+        self.font_menu = settings.addMenu("")
+        self.icon_menu.aboutToShow.connect(self._populate_icon_menu)
+        self.padding_menu.aboutToShow.connect(self._populate_padding_menu)
+        self.font_menu.aboutToShow.connect(self._populate_font_menu)
 
         # ── splitter: sidebar | right content ──
         self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
         self.setCentralWidget(self.splitter)
+        self.splitter.setHandleWidth(1)
 
         self.sidebar = Sidebar(self.translator, self.splitter)
-        self.sidebar.setMinimumWidth(120)  # v1 paned minsize 120
+        self.sidebar.setMinimumWidth(150)
         self.sidebar.notebook_activated.connect(self.switch_notebook)
         self.sidebar.context_requested.connect(
             self.show_notebook_context_menu)
@@ -202,10 +205,11 @@ class MainWindow(QMainWindow):
         self.splitter.addWidget(self.sidebar)
 
         right = QWidget(self.splitter)
+        right.setObjectName("writingArea")
         right.setMinimumWidth(300)  # v1 paned minsize 300
         right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(5, 5, 5, 5)
-        right_layout.setSpacing(5)
+        right_layout.setContentsMargins(12, 10, 12, 0)
+        right_layout.setSpacing(8)
 
         self.recycle = RecycleBox(self.translator, right)
         self.recycle.recycle_requested.connect(self._on_recycle)
@@ -259,8 +263,22 @@ class MainWindow(QMainWindow):
 
         # ── status bar: notebook name left, word count right ──
         self.status_nb_label = QLabel(self)
-        self.statusBar().addWidget(self.status_nb_label)
+        self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().setContentsMargins(12, 0, 12, 0)
+        self.status_nb_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.status_nb_label.setSizePolicy(
+            self.status_nb_label.sizePolicy().Policy.Ignored,
+            self.status_nb_label.sizePolicy().Policy.Preferred)
+        self.statusBar().addWidget(self.status_nb_label, 1)
+        self.save_state = QLabel(self)
+        self.statusBar().addPermanentWidget(self.save_state)
+        self.save_state.setContentsMargins(0, 0, 12, 0)
+        self.btn_indent = self._status_btn("→", self.indent_text)
+        self.btn_font_minus = self._status_btn("A−", self.decrease_font)
+        self.btn_font_plus = self._status_btn("A+", self.increase_font)
+        self.btn_ui_size = self._status_btn("", self.show_ui_font_menu)
         self.wordcount_label = QLabel(self)
+        self.wordcount_label.setContentsMargins(12, 0, 0, 0)
         self.statusBar().addPermanentWidget(self.wordcount_label)
 
         # ── shortcuts ──
@@ -275,7 +293,7 @@ class MainWindow(QMainWindow):
             sc = QShortcut(QKeySequence(seq), self)
             sc.activated.connect(self.show_global_search)
 
-        self.resize(400, 300)  # v1 default geometry, config may override
+        self.resize(960, 640)  # saved geometry takes precedence
         self.retranslate()
 
     def _tool_btn(self, text, slot):
@@ -285,6 +303,66 @@ class MainWindow(QMainWindow):
             btn.clicked.connect(slot)
         self.toolbar.addWidget(btn)
         return btn
+
+    def _status_btn(self, text, slot):
+        btn = QToolButton(self)
+        btn.setText(text)
+        btn.clicked.connect(slot)
+        self.statusBar().addPermanentWidget(btn)
+        return btn
+
+    def _style_tools(self):
+        t = THEMES[self.theme_name]
+        self.toolbar.setIconSize(QSize(17, 17))
+        for button, name in (
+                (self.btn_sidebar, "sidebar"), (self.btn_notebook, "book"),
+                (self.btn_search, "search"), (self.btn_outline, "outline"),
+                (self.btn_history, "history"), (self.btn_update, "update"),
+                (self.btn_settings, "settings"), (self.chk_pin, "pin"),
+                (self.btn_indent, "indent"),
+                (self.btn_theme, "sun" if self.theme_name == "dark" else "moon")):
+            button.setIcon(line_icon(name, t["fg"]))
+        self.btn_save.setIcon(line_icon("save", "#ffffff"))
+        self.sidebar.set_icons(t)
+        self._fit_tools()
+
+    def _fit_tools(self):
+        # Measure both styles once per language/font, then only change the
+        # buttons that cross a threshold during a resize.
+        style = Qt.ToolButtonStyle
+        priority = (self.btn_update, self.btn_save, self.btn_search,
+                    self.btn_notebook, self.btn_outline, self.btn_history,
+                    self.btn_settings)
+        key = (self.translator.language, self.ui_font_size, self.btn_update.text())
+        if getattr(self, "_tool_metrics_key", None) != key:
+            self._tool_metrics_key = key
+            for button in priority:
+                button.ensurePolished()
+                button.setToolButtonStyle(style.ToolButtonIconOnly)
+            minimum = self.toolbar.sizeHint().width()
+            self._label_widths = {}
+            for button in priority:
+                compact = button.sizeHint().width()
+                button.setToolButtonStyle(style.ToolButtonTextBesideIcon)
+                minimum += button.sizeHint().width() - compact
+                self._label_widths[button] = minimum
+        for button, required in self._label_widths.items():
+            room = self.width() >= required
+            button.setToolButtonStyle(style.ToolButtonTextBesideIcon if room
+                                      else style.ToolButtonIconOnly)
+            button.setToolTip("" if room else button.text())
+
+    def _set_tool_hints(self):
+        tr = self.translator.tr
+        for button, key in ((self.btn_sidebar, "sidebar_toggle"),
+                            (self.btn_theme, "theme_toggle"),
+                            (self.chk_pin, "pin_top"),
+                            (self.btn_indent, "indent"),
+                            (self.btn_ui_size, "ui_size_btn"),
+                            (self.btn_font_minus, "font_down"),
+                            (self.btn_font_plus, "font_up")):
+            button.setAccessibleName(tr(key))
+            button.setToolTip(tr(key))
 
     def _set_window_icon(self):
         """v1 set_window_icon (L4500): assets/quick_note_board.png via
@@ -388,6 +466,7 @@ class MainWindow(QMainWindow):
     def _label_update_button(self):
         key = "update_button" if self.btn_update.isEnabled() else "update_checking"
         self.btn_update.setText(self.translator.tr(key))
+        self._fit_tools()
 
     # ── config apply / persist ───────────────────────────────────────
 
@@ -457,6 +536,7 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._fit_tools()
         self._schedule_config_save()
 
     @staticmethod
@@ -486,6 +566,8 @@ class MainWindow(QMainWindow):
         t = THEMES[name]
         self.setStyleSheet(build_qss(t, self.ui_font_size, system_font()))
         self.btn_theme.setText(t["theme_icon"])
+        self._tool_metrics_key = None
+        self._style_tools()
         self.marker_doc.theme = t
         self.highlighter.set_theme(t)
         self.outline.apply_theme(t)
@@ -531,6 +613,7 @@ class MainWindow(QMainWindow):
         finally:
             self._loading = False
         self._dirty = was_dirty
+        self._update_save_state()
         cursor = self.editor.textCursor()
         cursor.setPosition(min(pos, max(0, md.document.characterCount() - 1)))
         self.editor.setTextCursor(cursor)
@@ -561,11 +644,14 @@ class MainWindow(QMainWindow):
         self.btn_save.setText(tr("save_btn"))
         self.btn_history.setText(tr("history_btn"))
         self.btn_notebook.setText(tr("notebook_btn"))
-        self.btn_icon.setText(tr("icon_btn"))
-        self._label_update_button()
+        self.btn_settings.setText(tr("settings"))
+        self.icon_menu.setTitle(tr("icon_btn"))
+        self.padding_menu.setTitle(tr("padding_btn"))
+        self.font_menu.setTitle(tr("ui_size_btn"))
+        self._set_tool_hints()
         self.btn_ui_size.setText(f"{self.ui_font_size}px")
-        self.btn_padding.setText(tr("padding_btn"))
         self.btn_lang.setText(tr("lang_toggle"))
+        self._label_update_button()
         self.sidebar.retranslate()
         self.recycle.retranslate()
         self.find_bar.retranslate()
@@ -907,37 +993,35 @@ class MainWindow(QMainWindow):
         menu.addAction(tr("import_nb"), self.import_notebook)
         menu.exec(global_pos)
 
-    def show_icon_menu(self):
-        """v1 show_icon_menu (L1475)."""
+    def _populate_icon_menu(self):
         tr = self.translator.tr
-        menu = QMenu(self)
+        menu = self.icon_menu
+        menu.clear()
         current = int(self.cfg.get("icon_size") or 24)
         for size in ICON_SIZES:
             prefix = "✓ " if size == current else "   "
             menu.addAction(f"{prefix}{size}px",
-                           lambda s=size: self.set_icon_size(s))
+                           lambda checked=False, s=size: self.set_icon_size(s))
         menu.addSeparator()
         menu.addAction(tr("refresh_display"), self._rerender_document)
         menu.addAction(tr("clean_attach"), self.cleanup_orphaned_attachments)
         menu.addSeparator()
         menu.addAction(tr("check_update").format(APP_VERSION),
                        self.check_for_updates)
-        menu.exec(QCursor.pos())
 
     def set_icon_size(self, size):
         self.cfg["icon_size"] = size
         self._schedule_config_save()
         self._rerender_document()
 
-    def show_padding_menu(self):
-        """v1 show_padding_menu (L1504)."""
-        menu = QMenu(self)
-        current = int(self.cfg.get("text_padding") or 10)
+    def _populate_padding_menu(self):
+        menu = self.padding_menu
+        menu.clear()
+        current = int(self.cfg.get("text_padding", 10))
         for size in PADDING_SIZES:
             prefix = "✓ " if size == current else "   "
             menu.addAction(f"{prefix}{size}px",
-                           lambda s=size: self.set_padding(s))
-        menu.exec(QCursor.pos())
+                           lambda checked=False, s=size: self.set_padding(s))
 
     def set_padding(self, size):
         self.cfg["text_padding"] = size
@@ -945,18 +1029,20 @@ class MainWindow(QMainWindow):
         self._schedule_config_save()
 
     def show_ui_font_menu(self):
-        """v1 show_ui_font_menu (L1525) incl. the auto-fit option."""
+        self.font_menu.exec(QCursor.pos())
+
+    def _populate_font_menu(self):
         tr = self.translator.tr
-        menu = QMenu(self)
+        menu = self.font_menu
+        menu.clear()
         auto = self._auto_ui_font_size()
         menu.addAction(f"   {tr('ui_font_auto')} · {auto}px",
-                       lambda s=auto: self.set_ui_font_size(s))
+                       lambda checked=False, s=auto: self.set_ui_font_size(s))
         menu.addSeparator()
         for size in UI_FONT_SIZES:
             prefix = "✓ " if size == self.ui_font_size else "   "
             menu.addAction(f"{prefix}{size}px",
-                           lambda s=size: self.set_ui_font_size(s))
-        menu.exec(QCursor.pos())
+                           lambda checked=False, s=size: self.set_ui_font_size(s))
 
     def set_ui_font_size(self, size):
         self.ui_font_size = size
@@ -964,6 +1050,8 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(build_qss(THEMES[self.theme_name], size,
                                      system_font()))
         self.btn_ui_size.setText(f"{size}px")
+        self._apply_editor_style()
+        self._fit_tools()
         self._schedule_config_save()
 
     # ── note font size (A+ / A-) ─────────────────────────────────────
@@ -1032,6 +1120,7 @@ class MainWindow(QMainWindow):
         finally:
             self._loading = False
         self._dirty = False
+        self._update_save_state()
         self._wc_timer.start()
         self.url_previews.rescan()
         self.find_bar.refresh()
@@ -1271,7 +1360,9 @@ class MainWindow(QMainWindow):
         if (self._loading or self.url_previews.applying
                 or not self.marker_doc.document.isModified()):
             return
-        self._dirty = True
+        if not self._dirty:
+            self._dirty = True
+            self._update_save_state()
         self._autosave_timer.start()
         self._wc_timer.start()
         self.url_previews.schedule()  # debounced re-scan for URL previews
@@ -1305,8 +1396,11 @@ class MainWindow(QMainWindow):
         try:
             store.save_note_text(nb, content)
             self._dirty = False
+            self._update_save_state()
             self.marker_doc.document.setModified(False)
         except OSError as e:
+            self._dirty = True
+            self._update_save_state()
             print(f"Error saving notes: {e}")
             tr = self.translator.tr
             dialogs.show_alert(self, tr, tr("warning"),
@@ -1318,8 +1412,12 @@ class MainWindow(QMainWindow):
     # ── status bar ───────────────────────────────────────────────────
 
     def _update_status_notebook(self):
-        icon = "" if _IS_LINUX else "\U0001f4d3 "
-        self.status_nb_label.setText(f"{icon}{self.current_notebook}")
+        self.status_nb_label.setText(self.current_notebook)
+        self._update_save_state()
+
+    def _update_save_state(self):
+        key = "pending_save" if self._dirty else "saved"
+        self.save_state.setText(self.translator.tr(key))
 
     def _update_word_count(self):
         """v1 _update_word_count (L5982): words (CJK chars count as one

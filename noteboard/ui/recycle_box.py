@@ -15,6 +15,7 @@ class RecycleBox(QGroupBox):
 
     def __init__(self, translator, parent=None):
         super().__init__(parent)
+        self.setObjectName("quickRecycle")
         self.translator = translator
 
         layout = QHBoxLayout(self)
@@ -42,5 +43,6 @@ class RecycleBox(QGroupBox):
 
     def retranslate(self):
         tr = self.translator.tr
-        self.setTitle(tr("recycle_title"))
+        self.text.setAccessibleName(tr("recycle_title"))
+        self.text.setPlaceholderText(tr("recycle_hint"))
         self.button.setText(tr("recycle_btn"))

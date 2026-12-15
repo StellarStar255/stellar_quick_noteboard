@@ -378,3 +378,61 @@ def test_close_saves_notes_and_config(qtbot, store, tmp_path):
     win.close()
     assert store.load_note_text(DEFAULT) == "closing content"
     assert (tmp_path / "config.json").exists()
+
+
+def test_workspace_controls_adapt_to_width_and_language(window, qtbot):
+    from PySide6.QtCore import Qt
+
+    window.show()
+    for _ in range(2):
+        window.resize(620, 420)
+        qtbot.waitUntil(lambda: window.btn_settings.isVisible())
+        assert window.btn_update.isVisible()
+        assert window.btn_history.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+        assert not window.btn_history.icon().isNull()
+        assert window.btn_history.toolTip() == window.btn_history.text()
+        window.resize(1500, 640)
+        qtbot.waitUntil(lambda: window.btn_history.toolButtonStyle()
+                        == Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        window.switch_language()
+
+
+def test_settings_menu_controls_and_notebook_count(window):
+    window.show()
+    window._do_create_notebook("Blue")
+    assert window.sidebar.count.text() == "2"
+    window.sidebar.search.setText("Blu")
+    assert window.sidebar.count.text() == "1"
+    window.sidebar.search.clear()
+    settings = window.btn_settings.menu()
+    assert window.chk_recycle in settings.actions()
+    window.chk_recycle.trigger()
+    assert not window.recycle.isVisible()
+    window.chk_img_name.trigger()
+    assert not window.cfg["show_image_name"]
+    for menu, size, key in ((window.padding_menu, 0, "text_padding"),
+                            (window.icon_menu, 32, "icon_size"),
+                            (window.font_menu, 16, "ui_font_size")):
+        menu.aboutToShow.emit()
+        next(a for a in menu.actions() if a.text().strip() == f"{size}px").trigger()
+        assert window.cfg[key] == size
+        menu.aboutToShow.emit()
+        assert any(a.text() == f"✓ {size}px" for a in menu.actions())
+
+
+def test_save_state_after_failure_and_retry(window, store, monkeypatch):
+    def fail(*args):
+        raise OSError("test write failure")
+
+    _type(window, "draft")
+    assert window.save_state.text() == "待保存"
+    window.toggle_theme()
+    window.switch_language()
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "save_note_text", fail)
+        patch.setattr("noteboard.ui.main_window.dialogs.show_alert", lambda *args: None)
+        window.btn_save.click()
+        assert window.save_state.text() == "Unsaved"
+    window.btn_save.click()
+    assert store.load_note_text(DEFAULT) == "draft"
+    assert window.save_state.text() == "Saved"

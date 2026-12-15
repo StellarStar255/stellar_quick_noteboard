@@ -4,6 +4,15 @@ Each key maps to (Chinese, English).  Use Translator.tr(key) at runtime.
 """
 
 I18N = {
+    "settings":         ("设置", "Settings"),
+    "sidebar_toggle":   ("显示或隐藏侧栏", "Toggle sidebar"),
+    "theme_toggle":     ("切换明暗主题", "Switch theme"),
+    "indent":           ("缩进", "Indent"),
+    "font_down":        ("缩小正文", "Decrease note font"),
+    "font_up":          ("放大正文", "Increase note font"),
+    "pending_save":     ("待保存", "Unsaved"),
+    "saved":            ("已保存", "Saved"),
+    "notebooks":        ("笔记本", "Notebooks"),
     # Toolbar checkboxes
     "pin_top":          ("置顶", "Pin"),
     "paste_img_name":   ("粘贴图片名", "Img Name"),
@@ -22,7 +31,9 @@ I18N = {
     "new_btn":          ("+ 新建", "+ New"),
     "manage_btn":       ("管理", "Manage"),
     # Recycle box
-    "recycle_title":    ("快速回收框 (Recycle Box)", "Quick Recycle Box"),
+    "recycle_title":    ("快速回收框", "Quick Recycle Box"),
+    "recycle_hint":     ("快速回收框 · 输入或粘贴内容，回收到历史记录",
+                         "Quick recycle box · Paste or type text to send to history"),
     "recycle_btn":      ("回收", "Recycle"),
     # Outline panel
     "outline_title":    ("目录", "Outline"),
