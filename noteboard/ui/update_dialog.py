@@ -106,6 +106,10 @@ class UpdateFlow(QObject):
 
         QThreadPool.globalInstance().start(worker)
 
+    def request_feedback(self):
+        """A manual check joined the pending silent startup request."""
+        self._silent = False
+
     def _show_error(self, error):
         """v1 _show_update_error: askyesno -> open the releases page."""
         if self._ask(self._tr("update_failed").format(error)):

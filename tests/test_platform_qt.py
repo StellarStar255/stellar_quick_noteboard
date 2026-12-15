@@ -399,3 +399,37 @@ def test_main_window_check_for_updates_wires_a_flow(
     with qtbot.waitSignal(flow.finished, timeout=5000) as blocker:
         pass
     assert blocker.args == ["none"]
+
+
+def test_toolbar_update_feedback_and_retry(window, monkeypatch):
+    calls, alerts, errors = [], [], []
+
+    def start(flow, silent=False):
+        calls.append(silent)
+        flow._silent = silent
+
+    monkeypatch.setattr(UpdateFlow, "check", start)
+    monkeypatch.setattr(UpdateFlow, "_alert", lambda _, msg: alerts.append(msg))
+    monkeypatch.setattr(UpdateFlow, "_show_error", lambda _, err: errors.append(err))
+    button = window.btn_update
+    assert button.text() == "检查更新"
+    flow = window.check_for_updates(silent=True)
+    assert button.isEnabled()
+    button.click()
+    assert not button.isEnabled() and button.text() == "检查中…"
+    window.switch_language()
+    assert button.text() == "Checking…"
+    window.act_check_update.trigger()
+    assert calls == [True]
+    flow.fetch_finished.emit(_release("v" + APP_VERSION), None)
+    assert alerts and button.isEnabled() and button.text() == "Check for Updates"
+
+    button.click()
+    button.click()
+    assert calls == [True, False]
+    window._update_flow.fetch_finished.emit(None, OSError("offline"))
+    assert errors and button.isEnabled()
+    button.click()
+    assert calls == [True, False, False]
+    window._update_flow.fetch_finished.emit(_release("v" + APP_VERSION), None)
+    assert len(alerts) == 2

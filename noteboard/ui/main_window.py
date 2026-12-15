@@ -110,6 +110,7 @@ class MainWindow(QMainWindow):
         self._config_timer.setInterval(CONFIG_SAVE_MS)
         self._config_timer.timeout.connect(self._save_config)
 
+        self._update_flow = None
         self._build_ui()
         self._set_window_icon()
         self._apply_theme(self.theme_name)
@@ -122,7 +123,6 @@ class MainWindow(QMainWindow):
         # silent update check on installed builds only (v1 __main__
         # root.after(5000, ...) when frozen): errors and "up to date"
         # are swallowed, only a newer release prompts.
-        self._update_flow = None
         if IS_FROZEN:
             QTimer.singleShot(5000,
                               lambda: self.check_for_updates(silent=True))
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self):
         # Toolbar — left: checkboxes + ☰; right (visual order per v1's
-        # right-to-left packing): 搜索 目录 保存 历史 笔记本 图标 UI字号
+        # right-to-left packing): 搜索 目录 保存 历史 笔记本 图标 检查更新 UI字号
         # 左边距 | → A- A+ | EN/中 theme.
         self.toolbar = QToolBar(self)
         self.toolbar.setMovable(False)
@@ -174,6 +174,7 @@ class MainWindow(QMainWindow):
         self.btn_history = self._tool_btn("", self.show_history)
         self.btn_notebook = self._tool_btn("", self.show_notebook_menu)
         self.btn_icon = self._tool_btn("", self.show_icon_menu)
+        self.btn_update = self._tool_btn("", lambda: self.check_for_updates())
         self.btn_ui_size = self._tool_btn("", self.show_ui_font_menu)
         self.btn_padding = self._tool_btn("", self.show_padding_menu)
         self.toolbar.addSeparator()
@@ -364,12 +365,29 @@ class MainWindow(QMainWindow):
     # ── software update (M7) ─────────────────────────────────────────
 
     def check_for_updates(self, silent=False):
-        """v1 check_for_updates (L4369): the 检查更新 menu item and the
-        silent startup check, via ui.update_dialog.UpdateFlow."""
-        flow = UpdateFlow(self, self.translator)
-        self._update_flow = flow  # keep alive across the worker hops
-        flow.check(silent=silent)
+        """Share the startup check with all manual entry points."""
+        flow = self._update_flow
+        if flow is None:
+            flow = UpdateFlow(self, self.translator)
+            self._update_flow = flow
+            flow.finished.connect(self._update_finished)
+            flow.check(silent=silent)
+        elif not silent:
+            flow.request_feedback()
+        if not silent and self._update_flow is flow:
+            self.btn_update.setEnabled(False)
+            self._label_update_button()
         return flow
+
+    def _update_finished(self):
+        self._update_flow.deleteLater()
+        self._update_flow = None
+        self.btn_update.setEnabled(True)
+        self._label_update_button()
+
+    def _label_update_button(self):
+        key = "update_button" if self.btn_update.isEnabled() else "update_checking"
+        self.btn_update.setText(self.translator.tr(key))
 
     # ── config apply / persist ───────────────────────────────────────
 
@@ -544,6 +562,7 @@ class MainWindow(QMainWindow):
         self.btn_history.setText(tr("history_btn"))
         self.btn_notebook.setText(tr("notebook_btn"))
         self.btn_icon.setText(tr("icon_btn"))
+        self._label_update_button()
         self.btn_ui_size.setText(f"{self.ui_font_size}px")
         self.btn_padding.setText(tr("padding_btn"))
         self.btn_lang.setText(tr("lang_toggle"))

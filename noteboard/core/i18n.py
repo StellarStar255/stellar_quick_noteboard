@@ -135,6 +135,8 @@ I18N = {
     "wc_stats":         ("字数 {}  ·  字符 {}", "{} words  ·  {} chars"),
     "wc_stats_sel":     ("选中：字数 {}  ·  字符 {}", "Selected: {} words  ·  {} chars"),
     # Software update
+    "update_button":    ("检查更新", "Check for Updates"),
+    "update_checking":  ("检查中…", "Checking…"),
     "check_update":     ("检查更新... (当前 v{})", "Check for Updates… (v{})"),
     "update_title":     ("软件更新", "Software Update"),
     "update_available": ("发现新版本 v{}（当前 v{}）。\n是否下载并升级？",

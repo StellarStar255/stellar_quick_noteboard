@@ -41,7 +41,7 @@ Grab the latest installer from the [Releases page](https://github.com/StellarSta
 | Windows 10/11 (64-bit) | `StellarQuickNoteboard-<version>-Setup.exe` |
 | Debian / Ubuntu | `stellar-quick-noteboard_<version>_amd64.deb` |
 
-Installed builds store data in the per-user data directory (`~/Library/Application Support/StellarQuickNoteboard` on macOS, `%APPDATA%\StellarQuickNoteboard` on Windows, `~/.local/share/stellar-quick-noteboard` on Linux) and can self-update: Icon menu → "Check for Updates" downloads and launches the new installer.
+Installed builds store data in the per-user data directory (`~/Library/Application Support/StellarQuickNoteboard` on macOS, `%APPDATA%\StellarQuickNoteboard` on Windows, `~/.local/share/stellar-quick-noteboard` on Linux) and can self-update: click "Check for Updates" on the toolbar or in the Help menu to check for a new version.
 
 ### Run from source
 
