@@ -80,3 +80,38 @@ def test_note_font_size_survives_restart(qtbot, tmp_path, monkeypatch):
     assert w2.marker_doc.document.defaultFont().pointSize() == 16
     w2.toggle_theme()
     assert w2.marker_doc.document.defaultFont().pointSize() == 16
+
+
+@pytest.mark.parametrize("state", ["visible", "hidden"])
+def test_tray_quit_stops_event_loop(tmp_path, state):
+    # A real event loop in a separate process keeps quit() isolated from pytest.
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    subprocess.run([sys.executable, "-c", """
+import sys
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
+from noteboard.core.storage import NoteStore
+from noteboard.ui.main_window import MainWindow
+
+app = QApplication([])
+QSystemTrayIcon.isSystemTrayAvailable = lambda: True
+QSystemTrayIcon.show = lambda self: None
+store = NoteStore(sys.argv[1])
+win = MainWindow(store)
+win.show()
+win.editor.insertPlainText("test note")
+if sys.argv[2] == "hidden":
+    win.close()
+    assert not win.isVisible()
+QTimer.singleShot(0, win.act_tray_quit.trigger)
+QTimer.singleShot(2000, lambda: app.exit(9))
+assert app.exec() == 0
+assert win._quitting
+assert store.load_note_text(win.current_notebook).strip() == "test note"
+""", str(tmp_path), state], cwd=Path(__file__).resolve().parents[1],
+                   env=dict(os.environ, QT_QPA_PLATFORM="offscreen"),
+                   timeout=15, check=True)

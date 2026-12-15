@@ -340,7 +340,7 @@ class MainWindow(QMainWindow):
     def eventFilter(self, obj, event):
         app = QApplication.instance()
         if (obj is app and event.type() == QEvent.Type.ApplicationActivate
-                and not self.isVisible()):
+                and not self.isVisible() and not getattr(self, "_quitting", False)):
             # macOS dock click (or taskbar activation) with the window
             # hidden in the tray: bring it back.
             self._tray_show_window()
@@ -1340,9 +1340,11 @@ class MainWindow(QMainWindow):
             self.quit_app()
 
     def quit_app(self):
-        """Really exit (Cmd+Q / tray 退出) — closeEvent then quits."""
+        """Save first, then stop even when the last window is already hidden."""
         self._quitting = True
-        self.close()
+        if self.close() and getattr(self, "tray", None) is not None:
+            # The tray disables quitOnLastWindowClosed for normal hides.
+            QApplication.quit()
 
     def closeEvent(self, event):
         """v1 on_closing: save + destroy the floating viewers first (their

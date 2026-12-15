@@ -4,7 +4,8 @@ name: Release
 # Windows (.exe) and Debian/Ubuntu (.deb) and publish a GitHub Release.
 #
 # Code signing is optional: each signing step only runs when the matching
-# repository secrets exist, otherwise the build ships unsigned.
+# repository secrets exist. Without Mac signing, replace the draft DMG
+# with a locally signed and notarized build before publishing.
 #   macOS:   MACOS_CERT_P12 (base64 .p12), MACOS_CERT_PASSWORD,
 #            MACOS_SIGN_IDENTITY ("Developer ID Application: ... (TEAMID)")
 #            + APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD for notarization
@@ -172,7 +173,10 @@ jobs:
           merge-multiple: true
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
+        env:
+          MAC_SIGNED: ${{ secrets.MACOS_CERT_P12 != '' && secrets.MACOS_SIGN_IDENTITY != '' }}
         with:
+          draft: ${{ env.MAC_SIGNED != 'true' }}
           files: artifacts/*
           generate_release_notes: true
           body: |
