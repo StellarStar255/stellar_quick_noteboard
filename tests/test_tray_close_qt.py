@@ -1,6 +1,7 @@
 """Close button hides to the system tray; only quit_app really exits."""
 
 import pytest
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from noteboard.core.storage import NoteStore
 from noteboard.ui.main_window import MainWindow
@@ -14,6 +15,30 @@ def window(qtbot, tmp_path, monkeypatch):
     w = MainWindow(store)
     qtbot.addWidget(w)
     return w
+
+
+@pytest.mark.parametrize("system, expected", [
+    ("Darwin", ""),
+    ("Windows", "Quick Note Board"),
+    ("Linux", "Quick Note Board"),
+])
+def test_tray_tooltip_after_language_switch(system, expected, monkeypatch, qapp,
+                                            qtbot, tmp_path):
+    monkeypatch.setattr("noteboard.ui.main_window.platform.system", lambda: system)
+    monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable", lambda: True)
+    monkeypatch.setattr(QSystemTrayIcon, "show", lambda self: None)
+    previous = qapp.quitOnLastWindowClosed()
+    try:
+        win = MainWindow(NoteStore(str(tmp_path)))
+        qtbot.addWidget(win)
+        assert win.tray.toolTip() == expected
+        label = win.act_tray_show.text()
+        win.switch_language()
+        assert win.act_tray_show.text() != label
+        assert win.tray.toolTip() == expected
+        win.quit_app()
+    finally:
+        qapp.setQuitOnLastWindowClosed(previous)
 
 
 def test_close_hides_when_tray_present(window):

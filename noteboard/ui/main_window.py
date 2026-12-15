@@ -313,6 +313,9 @@ class MainWindow(QMainWindow):
             self.tray = None
             return
         self.tray = QSystemTrayIcon(icon, self)
+        # A native macOS status-item tooltip can linger after the pointer leaves.
+        if platform.system() != "Darwin":
+            self.tray.setToolTip("Quick Note Board")
         menu = QMenu(self)
         self.act_tray_show = menu.addAction("")
         self.act_tray_show.triggered.connect(self._tray_show_window)
@@ -532,7 +535,6 @@ class MainWindow(QMainWindow):
             self.act_tray_show.setText(tr("tray_show"))
             self.act_tray_update.setText(tr("check_update").format(APP_VERSION))
             self.act_tray_quit.setText(tr("tray_quit"))
-            self.tray.setToolTip("Quick Note Board")
         self.chk_pin.setText(tr("pin_top"))
         self.chk_img_name.setText(tr("paste_img_name"))
         self.chk_recycle.setText(tr("recycle_box_cb"))
